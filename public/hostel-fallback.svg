@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" fill="none">
+  <rect width="1200" height="800" fill="#E8DFC5"/>
+  <path d="M0 530 350 280l250 180 190-145 410 280v205H0V530Z" fill="#C5B992"/>
+  <path d="M340 800V440l260-190 260 190v360H340Z" fill="#07533D"/>
+  <path d="M515 800V535a85 85 0 0 1 170 0v265H515Z" fill="#E8DFC5"/>
+  <rect x="390" y="480" width="95" height="95" rx="8" fill="#D9CFAF"/>
+  <rect x="715" y="480" width="95" height="95" rx="8" fill="#D9CFAF"/>
+  <text x="600" y="140" text-anchor="middle" fill="#064E3B" font-family="Arial,sans-serif" font-size="44" font-weight="700">A place to feel at home</text>
+</svg>
