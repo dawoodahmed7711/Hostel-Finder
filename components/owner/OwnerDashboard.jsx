@@ -28,6 +28,7 @@ export default function OwnerDashboard() {
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [bookingActionId, setBookingActionId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -161,18 +162,22 @@ export default function OwnerDashboard() {
 
   async function updateBooking(id, status) {
     setError("");
+    setNotice("");
+    setBookingActionId(id);
     try {
       const response = await fetch("/api/owner/bookings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, status }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Unable to update booking.");
       setNotice(`Booking ${status}.`);
       await loadData();
     } catch (bookingError) {
       setError(bookingError.message);
+    } finally {
+      setBookingActionId(null);
     }
   }
 
@@ -388,8 +393,10 @@ export default function OwnerDashboard() {
                   <td className="px-5 py-4 text-right">
                     {booking.status === "pending" ? (
                       <span className="inline-flex gap-2">
-                        <button onClick={() => updateBooking(booking._id, "confirmed")} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Accept</button>
-                        <button onClick={() => updateBooking(booking._id, "rejected")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Reject</button>
+                        <button type="button" disabled={Boolean(bookingActionId)} onClick={() => updateBooking(booking._id, "confirmed")} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
+                          {bookingActionId === booking._id ? "Saving…" : "Accept"}
+                        </button>
+                        <button type="button" disabled={Boolean(bookingActionId)} onClick={() => updateBooking(booking._id, "rejected")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50">Reject</button>
                       </span>
                     ) : <span className="text-xs text-slate-400">No action</span>}
                   </td>

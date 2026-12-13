@@ -58,73 +58,73 @@ export async function PATCH(request) {
     }
 
     await connectDB();
-    const session = await mongoose.startSession();
-    let updatedBooking;
+    const pendingBooking = await Booking.findOne({
+      _id: body.id,
+      status: "pending",
+    });
 
-    try {
-      await session.withTransaction(async () => {
-        const pendingBooking = await Booking.findOne({
-          _id: body.id,
-          status: "pending",
-        }).session(session);
+    if (!pendingBooking) {
+      throw new BookingActionError("Pending booking request not found", 404);
+    }
 
-        if (!pendingBooking) {
-          throw new BookingActionError("Pending booking request not found", 404);
-        }
+    const ownedHostel = await Hostel.findOne({
+      _id: pendingBooking.hostel,
+      owner: owner._id,
+    });
 
-        const ownedHostel = await Hostel.findOne({
-          _id: pendingBooking.hostel,
+    if (!ownedHostel) {
+      throw new BookingActionError("Pending booking request not found", 404);
+    }
+
+    let availableHostel = null;
+    if (body.status === "confirmed") {
+      availableHostel = await Hostel.findOneAndUpdate(
+        {
+          _id: ownedHostel._id,
           owner: owner._id,
-        }).session(session);
+          status: "approved",
+          isAvailable: true,
+          availableRooms: { $gt: 0 },
+        },
+        { $inc: { availableRooms: -1 } },
+        { new: true, runValidators: true }
+      );
 
-        if (!ownedHostel) {
-          throw new BookingActionError("Pending booking request not found", 404);
-        }
-
-        if (body.status === "confirmed") {
-          const availableHostel = await Hostel.findOneAndUpdate(
-            {
-              _id: ownedHostel._id,
-              owner: owner._id,
-              status: "approved",
-              isAvailable: true,
-              availableRooms: { $gt: 0 },
-            },
-            { $inc: { availableRooms: -1 } },
-            { new: true, session }
-          );
-
-          if (!availableHostel) {
-            throw new BookingActionError(
-              "No rooms are currently available to accept this request",
-              409
-            );
-          }
-
-          if (availableHostel.availableRooms === 0) {
-            await Hostel.updateOne(
-              { _id: availableHostel._id },
-              { $set: { isAvailable: false } },
-              { session }
-            );
-          }
-        }
-
-        updatedBooking = await Booking.findOneAndUpdate(
-          { _id: pendingBooking._id, status: "pending" },
-          { $set: { status: body.status, processedAt: new Date() } },
-          { new: true, runValidators: true, session }
+      if (!availableHostel) {
+        throw new BookingActionError(
+          "No rooms are currently available to accept this request",
+          409
         );
+      }
 
-        if (!updatedBooking) {
-          throw new BookingActionError(
-            "Booking request has already been processed",
-            409
-          );
-        }
-      });
-    } finally {
-      await session.endSession();
+      if (availableHostel.availableRooms === 0) {
+        await Hostel.updateOne(
+          { _id: availableHostel._id },
+          { $set: { isAvailable: false } }
+        );
+      }
+    }
+
+    const updatedBooking = await Booking.findOneAndUpdate(
+      { _id: pendingBooking._id, status: "pending" },
+      { $set: { status: body.status, processedAt: new Date() } },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedBooking) {
+      if (availableHostel) {
+        await Hostel.updateOne(
+          { _id: availableHostel._id, availableRooms: { $gte: 0 } },
+          {
+            $inc: { availableRooms: 1 },
+            $set: { isAvailable: true },
+          }
+        );
+      }
+      throw new BookingActionError(
+        "Booking request has already been processed",
+        409
+      );
     }
 
     await updatedBooking.populate([
